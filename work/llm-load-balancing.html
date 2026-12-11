@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dynamic Load Balancing for Multi-GPU LLM Inference | Ethan Hymans</title>
+  <meta name="description" content="A review of dynamic load balancing for multi-GPU large language model inference: challenges, state-of-the-art solutions, trade-offs, and open problems.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../">Ethan Hymans</a>
+      <nav class="nav">
+        <a href="../">Projects</a>
+        <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="project-hero">
+      <div class="wrap">
+        <span class="tag sys">Performance Analysis of Large-Scale Computer Systems · EEL 6762</span>
+        <h1 style="margin-top:.5em">Dynamic Load Balancing for Multi-GPU LLM Inference</h1>
+        <div class="meta">
+          <span>Ethan Hymans</span><span>University of Central Florida</span><span>Spring 2025</span><span>Survey paper</span>
+        </div>
+        <p class="lede">
+          Large language models are too big for one accelerator, and their workloads are too unpredictable for static partitioning.
+          This review covers why multi-GPU LLM inference needs <em>dynamic</em> load balancing, which techniques work today, and what is still unsolved.
+        </p>
+        <div class="links">
+          <a class="btn primary" href="../assets/papers/dynamic-load-balancing-multi-gpu-llm-inference.pdf">Read the full paper (PDF)</a>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="num">4</div><div class="lbl">Core challenges identified</div></div>
+          <div class="stat"><div class="num">6+</div><div class="lbl">Serving frameworks compared</div></div>
+          <div class="stat"><div class="num">5</div><div class="lbl">Open-problem areas &amp; research directions</div></div>
+          <div class="stat"><div class="num">20</div><div class="lbl">Papers surveyed</div></div>
+        </div>
+      </div>
+    </section>
+
+    <article class="article">
+      <div class="wrap">
+
+        <h2>Why LLM inference is hard to balance</h2>
+        <p>
+          Most ML inference has predictable compute: a fixed-size input goes through a fixed graph. LLM inference doesn't. Each request goes through two very different phases:
+        </p>
+        <div class="grid-2">
+          <div class="tile">
+            <h4>Prefill phase</h4>
+            <p>Processes the whole prompt in parallel and builds the initial Key-Value (KV) cache. Compute-heavy, and its cost scales with prompt length.</p>
+          </div>
+          <div class="tile">
+            <h4>Decode phase</h4>
+            <p>Generates output one token at a time. Sequential and latency-sensitive, and <strong>the number of steps is unknown</strong> until an end-of-sequence token appears.</p>
+          </div>
+        </div>
+        <p>
+          The <strong>KV cache</strong> grows linearly with prompt length plus generated tokens, so a request's memory footprint is unknown when it arrives.
+          Reserving memory for the maximum sequence length wastes capacity: some GPUs hold mostly empty reservations while others run out of memory,
+          and the whole system runs at the speed of its most constrained GPU.
+        </p>
+
+        <h2>Parallelism strategies and their trade-offs</h2>
+        <div class="grid-2">
+          <div class="tile">
+            <h4>Tensor parallelism (TP)</h4>
+            <p>Splits individual layers (attention heads, MLP blocks) across GPUs.</p>
+            <div class="tradeoff">Less compute per device, but heavy all-reduce traffic. Best within a node.</div>
+          </div>
+          <div class="tile">
+            <h4>Pipeline parallelism (PP)</h4>
+            <p>Assigns groups of layers to different GPUs in sequence.</p>
+            <div class="tradeoff">Less weight memory per GPU, but stages sit idle ("bubbles") when they are imbalanced.</div>
+          </div>
+          <div class="tile">
+            <h4>Data parallelism (DP)</h4>
+            <p>Replicates the full model and shards the batch.</p>
+            <div class="tradeoff">Simple, but stores the whole model on every device.</div>
+          </div>
+          <div class="tile">
+            <h4>Context parallelism (CP)</h4>
+            <p>Splits the sequence dimension across GPUs, for very long contexts.</p>
+            <div class="tradeoff">Near-linear prefill scaling, but needs synchronization for attention, especially during decode.</div>
+          </div>
+        </div>
+
+        <h2>Four core challenges</h2>
+        <ol class="timeline">
+          <li><strong>Workload variability</strong>Prompt and output lengths vary widely, so no fixed split of work or memory stays balanced.</li>
+          <li><strong>Communication overhead</strong>Inter-node bandwidth is several times lower than intra-node bandwidth. In geo-distributed, heterogeneous clusters, the cost of moving work depends on network topology as well as compute capability.</li>
+          <li><strong>Resource utilization imbalance</strong>Operations alternate between compute-, memory-, and network-bound. Run sequentially, the other units sit idle, and slow pipeline stages stall fast ones.</li>
+          <li><strong>Real-time adaptation</strong>Monitoring GPU, memory, and network state costs resources itself, and allocation decisions have to be made without knowing future demand.</li>
+        </ol>
+
+        <h2>State-of-the-art solutions</h2>
+        <div class="grid-2">
+          <div class="tile">
+            <h4>Continuous / dynamic batching</h4>
+            <p>Used in vLLM and TensorRT-LLM. New requests join immediately, there is no padding, and the batch changes as requests finish, which keeps GPUs busy despite variable lengths.</p>
+          </div>
+          <div class="tile">
+            <h4>Adaptive partitioning &amp; placement</h4>
+            <p>Dynamic partitioning switches strategies at inference time based on input length and GPU type. <strong>Helix</strong> uses a max-flow formulation to place models on heterogeneous GPUs and networks.</p>
+          </div>
+          <div class="tile">
+            <h4>Flexible pipelines</h4>
+            <p>Per-request pipelines send compute-heavy stages to stronger GPUs and route traffic over higher-bandwidth links, which reduces pipeline bubbles.</p>
+          </div>
+          <div class="tile">
+            <h4>KV-cache memory management</h4>
+            <p><strong>PagedAttention</strong> allocates KV cache in blocks on demand, like OS paging. <strong>vAttention</strong> gets the same benefit through CUDA virtual memory without rewriting attention kernels. <strong>FlashAttention</strong> reduces HBM↔SRAM traffic.</p>
+          </div>
+          <div class="tile">
+            <h4>Intra-device parallelism</h4>
+            <p><strong>NanoFlow</strong> overlaps compute-, memory-, and network-bound operations within a single GPU and reaches up to 68.5% of theoretical maximum throughput.</p>
+          </div>
+          <div class="tile">
+            <h4>Hybrid frameworks</h4>
+            <p>Megatron-LM combines TP and PP. Helix combines placement, per-request pipelines, and batching. Quantization shrinks the workload itself.</p>
+          </div>
+        </div>
+
+        <h2>Comparative analysis</h2>
+        <p>
+          Benchmarks across studies use different hardware and methods, so the paper compares design principles and reported trends rather than raw numbers.
+          The table summarizes the main trade-offs.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Framework</th><th>Strength for load balancing</th><th>Hardware support</th><th>Ease of deployment</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>vLLM</strong></td><td>Continuous batching + PagedAttention</td><td>NVIDIA, AMD (ROCm), Hugging Face models</td><td><span class="dots">●●●●<span class="off">●</span></span></td></tr>
+              <tr><td><strong>TensorRT-LLM</strong></td><td>Top performance on homogeneous clusters</td><td>NVIDIA only</td><td><span class="dots">●●<span class="off">●●●</span></span></td></tr>
+              <tr><td><strong>llama.cpp</strong></td><td>Portability, minimal setup</td><td>NVIDIA, AMD, Apple Metal</td><td><span class="dots">●●●●●</span></td></tr>
+              <tr><td><strong>DeepSpeed-MII</strong></td><td>Tight PyTorch integration</td><td>NVIDIA</td><td><span class="dots">●●●<span class="off">●●</span></span></td></tr>
+              <tr><td><strong>NanoFlow</strong></td><td>Intra-device overlap, highest offline throughput</td><td>Portable across LLM architectures (manual porting)</td><td><span class="dots">●●<span class="off">●●●</span></span></td></tr>
+              <tr><td><strong>Helix</strong></td><td>Max-flow placement for heterogeneous / geo-distributed GPUs</td><td>Mixed NVIDIA + AMD</td><td><span class="dots">●<span class="off">●●●●</span></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:.88rem;color:var(--muted)">Ease-of-deployment dots are a qualitative summary of the discussion in the paper, not a measured score.</p>
+
+        <h3>Scalability at a glance</h3>
+        <ul>
+          <li><strong>TP</strong> scales well inside a node, then hits diminishing returns once inter-node communication dominates.</li>
+          <li><strong>PP</strong> is less sensitive to bandwidth, but bubbles grow as stages are added, and dynamic workloads make this worse.</li>
+          <li><strong>CP</strong> scales almost linearly for long-context prefill but has trouble in the decode phase.</li>
+          <li><strong>Helix</strong> scales best in heterogeneous environments because it adapts placement to the hardware and network.</li>
+        </ul>
+
+        <h2>Open problems &amp; research directions</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Current limitation</th><th>Proposed direction</th></tr></thead>
+            <tbody>
+              <tr><td>Systems are <strong>reactive, not predictive</strong>. KV needs are unknown until generation.</td><td>Learning-based schedulers that forecast sequence length, RL-driven allocation, closed-loop control</td></tr>
+              <tr><td><strong>Communication bottlenecks</strong> persist (all-reduce, bubbles, geo-latency)</td><td>Topology-aware collectives, adaptive compression (extending Flash Communication), asynchronous collectives, HW/SW co-design</td></tr>
+              <tr><td><strong>Monitoring overhead</strong> vs. visibility trade-off</td><td>Standardized, low-overhead telemetry across accelerators</td></tr>
+              <tr><td><strong>Configuration complexity</strong>: batch size, parallelism degree, block size…</td><td>Self-tuning, online configuration adaptation</td></tr>
+              <tr><td><strong>Hardware lock-in</strong> from custom CUDA kernels</td><td>LLM-specific compilers, hardware abstraction layers, unified KV-cache memory abstractions</td></tr>
+              <tr><td>Benchmarks lack <strong>dynamism and heterogeneity</strong></td><td>Dynamic workload generators, heterogeneous-hardware and network-variability benchmarks, multi-factor metrics</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Takeaways</h2>
+        <ul>
+          <li>Because LLM workloads vary so much, static partitioning leaves throughput and money unused. Load balancing has to be dynamic.</li>
+          <li>No framework is best everywhere. The right choice depends on GPU mix, model architecture, workload pattern, and how much you value latency vs. throughput vs. simplicity.</li>
+          <li>The next gains will likely come from <strong>predictive, self-optimizing, and hardware-portable</strong> serving systems.</li>
+        </ul>
+
+        <h2>Selected references</h2>
+        <ol class="refs">
+          <li>W. Kwon et al., “Efficient Memory Management for Large Language Model Serving with PagedAttention,” 2023. <a href="https://arxiv.org/abs/2309.06180">arXiv:2309.06180</a></li>
+          <li>Y. Mei et al., “Helix: Serving Large Language Models over Heterogeneous GPUs and Network via Max-Flow,” 2024. <a href="https://arxiv.org/abs/2406.01566">arXiv:2406.01566</a></li>
+          <li>K. Zhu et al., “NanoFlow: Towards Optimal Large Language Model Serving Throughput,” 2024. <a href="https://arxiv.org/abs/2408.12757">arXiv:2408.12757</a></li>
+          <li>R. Prabhu et al., “vAttention: Dynamic Memory Management for Serving LLMs without PagedAttention,” 2024. <a href="https://arxiv.org/abs/2405.04437">arXiv:2405.04437</a></li>
+          <li>K. T. Chitty-Venkata et al., “LLM-Inference-Bench: Inference Benchmarking of Large Language Models on AI Accelerators,” 2024. <a href="https://arxiv.org/abs/2411.00136">arXiv:2411.00136</a></li>
+          <li>A. Yang et al., “Context Parallelism for Scalable Million-Token Inference,” 2024. <a href="https://arxiv.org/abs/2411.01783">arXiv:2411.01783</a></li>
+          <li>Q. Li et al., “Flash Communication: Reducing Tensor Parallelization Bottleneck for Fast LLM Inference,” 2024. <a href="https://arxiv.org/abs/2412.04964">arXiv:2412.04964</a></li>
+          <li>M. Shoeybi et al., “Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism,” 2020. <a href="https://arxiv.org/abs/1909.08053">arXiv:1909.08053</a></li>
+        </ol>
+        <p style="font-size:.9rem;color:var(--muted)">The full list of 20 references is in the <a href="../assets/papers/dynamic-load-balancing-multi-gpu-llm-inference.pdf">paper</a>.</p>
+
+        <div class="next-proj">
+          <a href="image-colorization.html">← Previous: Self-Attentive U-Net for Image Colorization</a>
+          <a href="../">All projects →</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Ethan Hymans</span>
+      <span>Built with plain HTML &amp; CSS · Hosted on GitHub Pages</span>
+    </div>
+  </footer>
+</body>
+</html>

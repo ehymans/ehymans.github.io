@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-Attentive U-Net for Image Colorization | Ethan Hymans</title>
+  <meta name="description" content="A U-Net with multi-scale self-attention and a hybrid loss for automatic grayscale image colorization on CIFAR-10.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../">Ethan Hymans</a>
+      <nav class="nav">
+        <a href="../">Projects</a>
+        <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="project-hero">
+      <div class="wrap">
+        <span class="tag cv">Computer Vision · CAP 5415</span>
+        <h1 style="margin-top:.5em">A Self-Attentive U-Net Architecture for Improved Image Colorization</h1>
+        <div class="meta">
+          <span>Ethan Hymans</span><span>University of Central Florida</span><span>December 2024</span>
+        </div>
+        <p class="lede">
+          Turning grayscale photos into plausible color images with a U-Net encoder-decoder, self-attention at
+          several scales, and a hybrid loss I designed to keep training stable and colors natural.
+        </p>
+        <div class="links">
+          <a class="btn primary" href="../assets/papers/self-attentive-unet-colorization.pdf">Read the full report (PDF)</a>
+          <a class="btn" href="../assets/code/colorization_unet_attention.py">View the code (Python)</a>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="num">25.70 dB</div><div class="lbl">Peak PSNR (epoch 32)</div></div>
+          <div class="stat"><div class="num">25.67 dB</div><div class="lbl">Final PSNR (epoch 40)</div></div>
+          <div class="stat"><div class="num">0.0432</div><div class="lbl">Final validation loss</div></div>
+          <div class="stat"><div class="num">60k</div><div class="lbl">CIFAR-10 images (45k / 5k / 10k split)</div></div>
+        </div>
+      </div>
+    </section>
+
+    <article class="article">
+      <div class="wrap">
+
+        <h2>The problem</h2>
+        <p>
+          Colorization is ill-posed: a single gray value can come from many different colors. A gray sky could be
+          midday blue or sunset orange. A model has to combine low-level texture cues with higher-level understanding
+          of the scene to choose believable colors. Automatic colorization is useful for restoring historical photographs,
+          enhancing medical imagery, and adding context to surveillance footage.
+        </p>
+
+        <h2>Approach</h2>
+        <p>
+          The network works in the <strong>LAB color space</strong>. It takes the luminance channel <code>L</code> as input
+          and predicts the two chrominance channels <code>a</code> and <code>b</code>. The prediction is combined with the
+          original luminance and converted back to RGB, so the structure of the image is always preserved exactly and the model only has to learn color.
+        </p>
+
+        <div class="panel">
+          <h3>Architecture: U-Net with multi-scale self-attention</h3>
+          <p style="font-size:.95rem;color:var(--ink-soft)">
+            Four encoder blocks (two 3×3 conv + BatchNorm + ReLU each, then max-pool) go from 64 to 512 channels, followed by a 1024-channel
+            bottleneck. Four decoder blocks upsample with transposed convolutions and concatenate skip connections from the encoder.
+            SAGAN-style self-attention modules (query/key/value from 1×1 convolutions, with a learned residual gain γ) sit in the bottleneck and in
+            every decoder block, so the network can relate distant parts of the image when it chooses colors.
+          </p>
+          <div class="arch" aria-label="Channel depth at each stage of the network">
+            <div class="blk"><div class="bar" style="height:14px"></div>enc1<br>64</div>
+            <div class="blk"><div class="bar" style="height:24px"></div>enc2<br>128</div>
+            <div class="blk"><div class="bar" style="height:40px"></div>enc3<br>256</div>
+            <div class="blk"><div class="bar" style="height:64px"></div>enc4<br>512</div>
+            <div class="blk"><div class="bar bottleneck attn" style="height:100px"></div><strong>bottleneck</strong><br>1024</div>
+            <div class="blk"><div class="bar attn" style="height:64px"></div>dec4<br>512</div>
+            <div class="blk"><div class="bar attn" style="height:40px"></div>dec3<br>256</div>
+            <div class="blk"><div class="bar attn" style="height:24px"></div>dec2<br>128</div>
+            <div class="blk"><div class="bar attn" style="height:14px"></div>dec1<br>64</div>
+            <div class="blk"><div class="bar" style="height:6px;background:var(--cv)"></div>out<br>2 (ab)</div>
+          </div>
+          <div class="legend" style="margin-top:10px">
+            <span><i style="background:var(--accent)"></i>conv block (bar height = channel depth)</span>
+            <span><i style="background:var(--cv)"></i>includes self-attention</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Hybrid loss function</h3>
+          <p style="font-size:.95rem;color:var(--ink-soft)">
+            Plain L1 loss gave muddy colors that were inconsistent between epochs. The final loss combines three weighted terms,
+            plus a separate range penalty (weight 0.5) on predictions that fall outside the valid [−1, 1] range:
+          </p>
+          <div class="loss-bar" role="img" aria-label="Loss weights: L1 70 percent, MSE 20 percent, smoothness 10 percent">
+            <span style="width:70%;background:#1f5f8b">L1 · 70%</span>
+            <span style="width:20%;background:#b4532a">MSE · 20%</span>
+            <span style="width:10%;background:#2c6e49">10%</span>
+          </div>
+          <div class="legend">
+            <span><i style="background:#1f5f8b"></i><strong>L1</strong>: robust per-pixel accuracy</span>
+            <span><i style="background:#b4532a"></i><strong>MSE</strong>: penalizes large color errors</span>
+            <span><i style="background:#2c6e49"></i><strong>Smoothness</strong>: x/y gradient term for spatially coherent color</span>
+          </div>
+        </div>
+
+        <h3>Training setup</h3>
+        <ul>
+          <li>PyTorch, Adam (lr 1e-3, weight decay 1e-5) with <strong>cosine-annealing</strong> learning-rate schedule</li>
+          <li>Batch size 16, 40 epochs, early stopping (patience 10), gradient clipping at norm 1.0</li>
+          <li>CIFAR-10 images upscaled from 32×32 to 64×64; random horizontal flips and ±10° rotations</li>
+          <li>Careful <code>rgb_to_lab</code> / <code>lab_to_rgb</code> conversion with explicit clipping (L ∈ [0, 100], ab ∈ [−128, 127]) and L normalized via (L − 50) / 50</li>
+        </ul>
+
+        <h2>Results</h2>
+        <p>
+          The samples below come from the <strong>held-out test set</strong>, which the model never saw during training.
+          Each image shows the grayscale input, the model's colorization, and the original. Use the slider to watch the colorization change over training.
+        </p>
+
+        <div class="explorer" id="explorer">
+          <div class="explorer-controls">
+            <div>
+              <label for="epoch">Epoch&nbsp;</label>
+              <input type="range" id="epoch" min="0" max="7" step="1" value="7" aria-describedby="epoch-out">
+              <span class="epoch-out" id="epoch-out">40</span>
+            </div>
+            <div>
+              <label id="sample-label">Sample&nbsp;</label>
+              <div class="seg" role="group" aria-labelledby="sample-label" id="samples">
+                <button type="button" data-b="1" aria-pressed="true">Cat</button>
+                <button type="button" data-b="2" aria-pressed="false">Deer</button>
+                <button type="button" data-b="3" aria-pressed="false">Dog</button>
+                <button type="button" data-b="4" aria-pressed="false">Frog</button>
+                <button type="button" data-b="5" aria-pressed="false">Truck</button>
+              </div>
+            </div>
+          </div>
+          <img id="explorer-img" src="../assets/img/colorization/epoch_40_batch_1.png" width="1200" height="400"
+               alt="Grayscale input, colorized output, and original image at epoch 40">
+          <div class="psnr" id="explorer-psnr">Validation PSNR at epoch 40: 25.67 dB</div>
+        </div>
+
+        <h3>Training metrics</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="num">Epoch</th><th class="num">Training loss</th><th class="num">Validation loss</th><th class="num">PSNR (dB)</th></tr></thead>
+            <tbody>
+              <tr><td class="num">1</td><td class="num">0.0486</td><td class="num">0.0462</td><td class="num">25.11</td></tr>
+              <tr><td class="num">5</td><td class="num">0.0455</td><td class="num">0.0448</td><td class="num">25.41</td></tr>
+              <tr><td class="num">10</td><td class="num">0.0451</td><td class="num">0.0444</td><td class="num">25.48</td></tr>
+              <tr><td class="num">15</td><td class="num">0.0447</td><td class="num">0.0440</td><td class="num">25.50</td></tr>
+              <tr><td class="num">20</td><td class="num">0.0445</td><td class="num">0.0440</td><td class="num">25.48</td></tr>
+              <tr><td class="num">25</td><td class="num">0.0442</td><td class="num">0.0438</td><td class="num">25.50</td></tr>
+              <tr><td class="num">30</td><td class="num">0.0439</td><td class="num">0.0434</td><td class="num">25.63</td></tr>
+              <tr class="best"><td class="num">32</td><td class="num">0.0438</td><td class="num">0.0434</td><td class="num">25.70</td></tr>
+              <tr><td class="num">35</td><td class="num">0.0437</td><td class="num">0.0434</td><td class="num">25.64</td></tr>
+              <tr><td class="num">40</td><td class="num">0.0436</td><td class="num">0.0432</td><td class="num">25.67</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="two-up">
+          <figure>
+            <img src="../assets/img/colorization/loss_curves.png" alt="Training and validation loss curves over 40 epochs" loading="lazy">
+            <figcaption>Training and validation loss over 40 epochs. The two curves converge closely, with no sign of overfitting.</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/img/colorization/psnr_over_epochs.png" alt="Validation PSNR rising from 25.11 dB to a peak of 25.70 dB" loading="lazy">
+            <figcaption>Validation PSNR rises from 25.11 dB to a peak of 25.70 dB at epoch 32.</figcaption>
+          </figure>
+        </div>
+
+        <h2>How the model got there</h2>
+        <p>The final design came out of several rounds of diagnosing failures:</p>
+        <ol class="timeline">
+          <li><strong>L1 loss + ReduceLROnPlateau</strong>Higher loss and dull, unconvincing colors.</li>
+          <li><strong>L1 + MSE</strong>Loss and PSNR improved, but the images got <em>worse</em> between epoch 25 and later epochs. A lower loss did not mean better-looking colors.</li>
+          <li><strong>Stabilizing training</strong>Added early stopping, gradient clipping, and a switch to cosine annealing so the model would stop learning unstable color patterns.</li>
+          <li><strong>Fixing value clipping</strong>Tighter clamping and normalization in the LAB conversions, plus a range penalty in the loss, removed the clipping artifacts that made later epochs regress.</li>
+          <li><strong>Final hybrid loss</strong>L1 / MSE / smoothness at 70 / 20 / 10 gave the most stable training and the most natural colorizations.</li>
+        </ol>
+
+        <h2>Takeaways</h2>
+        <ul>
+          <li>The loss function shapes what "good" means. Pixel-wise metrics alone can improve while perceived quality drops.</li>
+          <li>Small preprocessing details, such as color-space ranges, clipping, and normalization, can decide whether training is stable.</li>
+          <li>Next steps: semantic-aware modules, richer attention mechanisms, and evaluation on larger, higher-resolution datasets.</li>
+        </ul>
+
+        <h2>References</h2>
+        <ol class="refs">
+          <li>Krizhevsky, A. (2009). <em>Learning multiple layers of features from tiny images.</em> University of Toronto.</li>
+          <li>Loshchilov, I., &amp; Hutter, F. (2017). SGDR: Stochastic gradient descent with warm restarts. <em>ICLR</em>.</li>
+          <li>Ronneberger, O., Fischer, P., &amp; Brox, T. (2015). U-Net: Convolutional networks for biomedical image segmentation. <em>MICCAI</em>.</li>
+          <li>Vaswani, A., et al. (2017). Attention is all you need. <em>NeurIPS</em>.</li>
+          <li>Wang, X., Girshick, R., Gupta, A., &amp; He, K. (2018). Non-local neural networks. <em>CVPR</em>.</li>
+          <li>Zhang, R., Isola, P., &amp; Efros, A. A. (2016). Colorful image colorization. <em>ECCV</em>.</li>
+        </ol>
+
+        <div class="next-proj">
+          <a href="../">← All projects</a>
+          <a href="llm-load-balancing.html">Next: Dynamic Load Balancing for Multi-GPU LLM Inference →</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Ethan Hymans</span>
+      <span>Built with plain HTML &amp; CSS · Hosted on GitHub Pages</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var epochs = [5, 10, 15, 20, 25, 30, 35, 40];
+      var psnr = { 5: 25.41, 10: 25.48, 15: 25.50, 20: 25.48, 25: 25.50, 30: 25.63, 35: 25.64, 40: 25.67 };
+      var names = { 1: "cat", 2: "deer", 3: "dog", 4: "frog", 5: "truck" };
+      var slider = document.getElementById("epoch");
+      var out = document.getElementById("epoch-out");
+      var img = document.getElementById("explorer-img");
+      var cap = document.getElementById("explorer-psnr");
+      var buttons = document.querySelectorAll("#samples button");
+      var batch = 1;
+
+      function render() {
+        var e = epochs[+slider.value];
+        out.textContent = e;
+        img.src = "../assets/img/colorization/epoch_" + e + "_batch_" + batch + ".png";
+        img.alt = "Grayscale input, colorized output, and original " + names[batch] + " image at epoch " + e;
+        cap.textContent = "Validation PSNR at epoch " + e + ": " + psnr[e].toFixed(2) + " dB";
+      }
+
+      slider.addEventListener("input", render);
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          batch = +btn.dataset.b;
+          buttons.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+          render();
+        });
+      });
+
+      // Preload all frames so the slider feels instant
+      epochs.forEach(function (e) {
+        for (var b = 1; b <= 5; b++) { new Image().src = "../assets/img/colorization/epoch_" + e + "_batch_" + b + ".png"; }
+      });
+    })();
+  </script>
+</body>
+</html>

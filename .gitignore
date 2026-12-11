@@ -1,0 +1,10 @@
+# Raw project working folder (not published)
+Projects/Comp-Vision-Folder/
+
+# Local tooling
+.claude/
+__pycache__/
+*.pth
+Thumbs.db
+desktop.ini
+.DS_Store
