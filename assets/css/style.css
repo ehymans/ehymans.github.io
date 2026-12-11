@@ -51,7 +51,10 @@ code { font-family: var(--mono); font-size: .88em; background: #f1efe9; padding:
 .brand { font-family: var(--serif); font-weight: 600; font-size: 1.15rem; color: var(--ink); text-decoration: none; }
 .nav { display: flex; gap: 22px; }
 .nav a { color: var(--ink-soft); text-decoration: none; font-size: .95rem; }
+.nav { align-items: center; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--ink); }
+.nav a.nav-cta { padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 500; }
+.nav a.nav-cta:hover { border-color: var(--ink-soft); }
 
 /* ---------- Hero ---------- */
 .hero { padding: 72px 0 40px; }
