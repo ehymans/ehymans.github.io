@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citation Patterns in Theoretical High-Energy Physics | Ethan Hymans</title>
+  <meta name="description" content="A network analysis of 27,770 arXiv HEP-TH papers and 352,807 citations using PageRank, temporal analysis and Louvain community detection.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../">Ethan Hymans</a>
+      <nav class="nav">
+        <a href="../">Projects</a>
+        <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="project-hero">
+      <div class="wrap">
+        <span class="tag net">Network Optimization · COP 5537</span>
+        <h1 style="margin-top:.5em">Citation Patterns in Theoretical High-Energy Physics: A Network Analysis</h1>
+        <div class="meta">
+          <span>Ethan Hymans</span><span>University of Central Florida</span><span>December 2024</span>
+        </div>
+        <p class="lede">
+          A decade of theoretical physics as a graph. I built a directed citation network from arXiv's HEP-TH archive and used PageRank,
+          year-by-year snapshots, and community detection to find the most influential papers and trace how the field's focus shifted.
+        </p>
+
+        <div class="stats">
+          <div class="stat"><div class="num">27,770</div><div class="lbl">Papers (nodes), 1992–2003</div></div>
+          <div class="stat"><div class="num">352,807</div><div class="lbl">Citations (directed edges)</div></div>
+          <div class="stat"><div class="num">172</div><div class="lbl">Research communities detected</div></div>
+          <div class="stat"><div class="num">0.312</div><div class="lbl">Clustering coefficient (~1.48M triangles)</div></div>
+        </div>
+      </div>
+    </section>
+
+    <article class="article">
+      <div class="wrap">
+
+        <h2>Questions</h2>
+        <ol class="timeline">
+          <li><strong>Which papers were most influential?</strong>Rank papers by the structure of the citation graph, not just raw citation counts.</li>
+          <li><strong>How does influence change over time?</strong>Track how papers' influence grows, peaks, and fades from year to year.</li>
+          <li><strong>What are the research communities?</strong>Find clusters of closely linked papers that correspond to subfields, and see how they connect.</li>
+        </ol>
+
+        <h2>Dataset</h2>
+        <p>
+          The <a href="https://snap.stanford.edu/data/cit-HepTh.html">SNAP cit-HepTh</a> dataset covers almost the entire early history of arXiv's
+          High Energy Physics Theory section. An edge <em>i → j</em> means paper <em>i</em> cites paper <em>j</em>. Only citations within the collection are included.
+          98.7% of papers fall in the largest weakly connected component, but only 26.9% are in the largest strongly connected component, which is expected
+          because citations almost always point backward in time. Cross-listed papers (ID prefix "11") were kept as a node attribute.
+        </p>
+
+        <h2>Methods</h2>
+        <div class="grid-2">
+          <div class="tile">
+            <h4>PageRank (α = 0.85)</h4>
+            <p>Models a researcher who follows citations at random. A citation from an influential paper counts for more than one from an obscure paper.</p>
+            <div class="eq" style="font-size:1rem;margin-bottom:0">PR(i) = (1 − α)/N + α · Σ<sub>j∈M(i)</sub> PR(j)/C(j)</div>
+          </div>
+          <div class="tile">
+            <h4>Temporal snapshots</h4>
+            <p>Built a subgraph for each year from 1993 to 2003 containing only papers and citations up to that year, and recomputed PageRank on each to see how influence moved.</p>
+          </div>
+          <div class="tile">
+            <h4>Louvain community detection</h4>
+            <p>Converted the graph to undirected and grouped papers by greedily maximizing modularity, which measures how much denser links are inside groups than between them.</p>
+          </div>
+          <div class="tile">
+            <h4>Implementation</h4>
+            <p>Python, NetworkX, pandas, and python-louvain, organized as a data loader, an analyzer, and a driver. The pipeline parses the gzipped edge lists and the metadata tarball, validates the data, and exports node and edge tables for Cytoscape.</p>
+          </div>
+        </div>
+
+        <h2>Most influential papers</h2>
+        <figure class="chart" aria-labelledby="pr-title">
+          <p class="chart-title" id="pr-title">Top 10 papers by PageRank</p>
+          <p class="chart-sub">PageRank score × 1000. "XL" marks papers cross-listed in several arXiv categories. Hover a bar for the arXiv ID.</p>
+          <div class="hbar" style="grid-template-columns:minmax(150px, 330px) 1fr">
+            <div class="lbl">Monopole Condensation &amp; Confinement in N=2 SUSY Yang-Mills <b>XL</b></div>
+            <div class="track" tabindex="0"><div class="bar" style="width:83.2%"></div><span class="val" style="left:83.2%">6.24</span><span class="tip">hep-th/9407087 · 0.006239</span></div>
+            <div class="lbl">String Theory Dynamics in Various Dimensions</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:61.8%"></div><span class="val" style="left:61.8%">4.63</span><span class="tip">hep-th/9503124 · 0.004633</span></div>
+            <div class="lbl">Dirichlet-Branes and Ramond-Ramond Charges</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:58.5%"></div><span class="val" style="left:58.5%">4.39</span><span class="tip">hep-th/9510017 · 0.004385</span></div>
+            <div class="lbl">Exact Results on the Space of Vacua of 4D SUSY Gauge Theories <b>XL</b></div>
+            <div class="track" tabindex="0"><div class="bar" style="width:52.5%"></div><span class="val" style="left:52.5%">3.94</span><span class="tip">hep-th/9402044 · 0.003935</span></div>
+            <div class="lbl">The Large N Limit of Superconformal Field Theories and Supergravity</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:45.5%"></div><span class="val" style="left:45.5%">3.41</span><span class="tip">hep-th/9711200 · 0.003410</span></div>
+            <div class="lbl">Unity of Superstring Dualities</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:45.4%"></div><span class="val" style="left:45.4%">3.41</span><span class="tip">hep-th/9410167 · 0.003407</span></div>
+            <div class="lbl">Monopoles, Duality &amp; Chiral Symmetry Breaking in N=2 SUSY <b>XL</b></div>
+            <div class="track" tabindex="0"><div class="bar" style="width:42.5%"></div><span class="val" style="left:42.5%">3.19</span><span class="tip">hep-th/9408099 · 0.003190</span></div>
+            <div class="lbl">Noncompact Symmetries in String Theory</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:41.5%"></div><span class="val" style="left:41.5%">3.11</span><span class="tip">hep-th/9207016 · 0.003114</span></div>
+            <div class="lbl">Strong-Weak Coupling Duality in 4D String Theory</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:39.5%"></div><span class="val" style="left:39.5%">2.96</span><span class="tip">hep-th/9402002 · 0.002962</span></div>
+            <div class="lbl">M Theory as a Matrix Model: A Conjecture</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:36.7%"></div><span class="val" style="left:36.7%">2.75</span><span class="tip">hep-th/9610043 · 0.002753</span></div>
+          </div>
+          <p class="chart-note">Axis runs from 0 to 7.5 (× 10⁻³). Three of the top seven are cross-listed, consistent with papers that bridge categories having broader impact.</p>
+        </figure>
+
+        <h2>The network, visualized</h2>
+        <figure>
+          <img src="../assets/img/citation-network/network_visualization.png" width="1240" height="1160" loading="lazy"
+               alt="Force-directed graph of the most influential HEP-TH papers. Node size is PageRank and color runs from blue for 1992 to red for 2003.">
+          <figcaption>
+            Cytoscape force-directed layout of the most influential papers. Node size is PageRank, and color runs from blue (1992) to red (2003).
+            The largest node, 9407087, sits in the dense mid-1990s core. Later AdS/CFT work, such as 9711200, appears in warmer colors toward the upper left and links back across eras.
+          </figcaption>
+        </figure>
+
+        <h2>How the field evolved</h2>
+        <ol class="timeline">
+          <li><strong>1992–1994 · Foundations</strong>String theory fundamentals and black hole physics dominate (the blue cluster on the right of the graph).</li>
+          <li><strong>1995–1997 · Duality &amp; supersymmetry</strong>Supersymmetric gauge theories and duality take over, and the network is at its densest. The N=2 monopole-condensation paper (9407087) holds the top PageRank across many years.</li>
+          <li><strong>1998–2003 · Synthesis</strong>Work connecting gauge theory and string theory through the <strong>AdS/CFT correspondence</strong> rises quickly. Maldacena's large-N paper reaches the top five despite appearing late in the dataset.</li>
+        </ol>
+
+        <h3>Community structure</h3>
+        <p>
+          Louvain found <strong>172 communities</strong>, 27 of them with more than 50 papers. The largest groups line up with recognizable subfields:
+          string theory and dimensional dynamics, gauge theories and supersymmetry, and black hole physics and quantum gravity. They are clearly specialized but heavily interconnected.
+        </p>
+
+        <h2>Takeaways</h2>
+        <ul>
+          <li>PageRank picks out papers with lasting influence that raw citation counts can miss, because it weights who is citing.</li>
+          <li>Year-by-year snapshots show the field moving in order, from foundations to dualities to AdS/CFT, rather than exploring at random.</li>
+          <li>Cross-listed papers tend to rank higher, so work that bridges subfields appears to travel further.</li>
+        </ul>
+
+        <h2>References</h2>
+        <ol class="refs">
+          <li>Leskovec, J., &amp; Krevl, A. (2014). SNAP Datasets: Stanford Large Network Dataset Collection.</li>
+          <li>Page, L., Brin, S., Motwani, R., &amp; Winograd, T. (1999). The PageRank citation ranking: Bringing order to the web.</li>
+          <li>Blondel, V. D., Guillaume, J.-L., Lambiotte, R., &amp; Lefebvre, E. (2008). Fast unfolding of communities in large networks. <em>J. Stat. Mech.</em></li>
+          <li>Hagberg, A., Swart, P., &amp; Chult, D. S. (2008). Exploring network structure, dynamics, and function using NetworkX.</li>
+          <li>Maldacena, J. (1999). The large-N limit of superconformal field theories and supergravity. <em>Int. J. Theor. Phys.</em></li>
+        </ol>
+
+        <div class="next-proj">
+          <a href="gluestick-openvla.html">← Previous: GLUESTICK on a Pruned OpenVLA Model</a>
+          <a href="genetic-algorithm-tsp.html">Next: Genetic Algorithm for the TSP →</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Ethan Hymans</span>
+      <span>Built with plain HTML &amp; CSS · Hosted on GitHub Pages</span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Using a Genetic Algorithm to Solve the Traveling Salesman Problem | Ethan Hymans</title>
+  <meta name="description" content="A genetic algorithm for the Traveling Salesman Problem compared against the exact Held-Karp dynamic-programming algorithm on error, runtime and memory.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../">Ethan Hymans</a>
+      <nav class="nav">
+        <a href="../">Projects</a>
+        <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="project-hero">
+      <div class="wrap">
+        <span class="tag evo">Evolutionary Computation · CAP 5512</span>
+        <h1 style="margin-top:.5em">Using a Genetic Algorithm to Solve the Traveling Salesman Problem</h1>
+        <div class="meta">
+          <span>Ethan Hymans, Anwar Rahaman, Christian Zaleski</span><span>University of Central Florida</span><span>Team project</span>
+        </div>
+        <p class="lede">
+          The Traveling Salesman Problem is NP-hard, so exact solvers eventually hit a wall. We built a genetic algorithm (GA) that evolves good routes
+          and compared it with the exact Held-Karp algorithm on accuracy, runtime, and memory, to see where an approximate search starts to pay off.
+        </p>
+
+        <div class="stats">
+          <div class="stat"><div class="num">5.44%</div><div class="lbl">GA error vs. optimal at 20 cities</div></div>
+          <div class="stat"><div class="num">~146 MB</div><div class="lbl">GA memory, flat from 5 to 25 cities</div></div>
+          <div class="stat"><div class="num">&gt; 14.66 GB</div><div class="lbl">Held-Karp at 25 cities (ran out of memory)</div></div>
+          <div class="stat"><div class="num">50 × 500</div><div class="lbl">Runs × generations, population 1000</div></div>
+        </div>
+      </div>
+    </section>
+
+    <article class="article">
+      <div class="wrap">
+
+        <h2>The problem</h2>
+        <p>
+          Start at an origin city, visit every other city exactly once, and return by the shortest possible route. TSP shows up in delivery routing, packet networking, and DNA sequencing.
+          No known algorithm solves it exactly in polynomial time. A GA doesn't solve it directly. It <em>searches</em> for short tours, giving up guaranteed optimality in exchange for scalability.
+        </p>
+
+        <h2>Genetic algorithm design</h2>
+        <div class="grid-2">
+          <div class="tile">
+            <h4>Representation</h4>
+            <p>Cities are random points on a 100×100 grid. Each chromosome is a permutation of the cities: a complete tour that starts and ends at a fixed origin.</p>
+          </div>
+          <div class="tile">
+            <h4>Fitness</h4>
+            <p>Total Euclidean length of the tour, from the origin through every city and back, scaled so the search minimizes distance.</p>
+          </div>
+          <div class="tile">
+            <h4>Ordered crossover</h4>
+            <p>Following Braun (1990): swap a random segment between parents, remove the transferred cities from the other parent, and repeat until both are used up. Children inherit equally from both parents and are always valid tours.</p>
+          </div>
+          <div class="tile">
+            <h4>Swap mutation &amp; selection</h4>
+            <p>Mutation swaps two cities (never the origin). Selection is by tournament, with crossover rate 0.6 and mutation rate 0.005.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>The exact baseline: Held-Karp</h3>
+          <p style="font-size:.95rem;color:var(--ink-soft);margin:0">
+            We implemented Held and Karp's dynamic program in Java. It computes the best cost <em>C(S, i)</em> of reaching city <em>i</em> after visiting subset <em>S</em> and then backtracks to recover the tour.
+            It is exact, but it runs in <strong>O(n² · 2ⁿ)</strong> time and <strong>O(n · 2ⁿ)</strong> memory. The GA's final city layout was fed directly to Held-Karp so both solved the same instance.
+          </p>
+        </div>
+
+        <h2>Results</h2>
+
+        <h3>1 · Accuracy</h3>
+        <figure class="chart" aria-labelledby="err-title">
+          <p class="chart-title" id="err-title">GA error vs. the exact optimum</p>
+          <p class="chart-sub">(GA best tour − Held-Karp optimum) / optimum. Lower is better. Hover a bar for the tour lengths.</p>
+          <div class="hbar">
+            <div class="lbl">5 cities</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:81.8%"></div><span class="val" style="left:81.8%">12.27%</span><span class="tip">GA 293.47 vs optimal 261.38</span></div>
+            <div class="lbl">15 cities</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:65.4%"></div><span class="val" style="left:65.4%">9.81%</span><span class="tip">GA 340.02 vs optimal 309.64</span></div>
+            <div class="lbl">20 cities</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:36.3%"></div><span class="val" style="left:36.3%">5.44%</span><span class="tip">GA 346.36 vs optimal 328.47</span></div>
+          </div>
+          <p class="chart-note">Axis runs from 0% to 15%.</p>
+        </figure>
+        <p>
+          Surprisingly, error <em>falls</em> as the number of cities grows. With few cities the points are far apart, so a single swap or crossover can lengthen the tour sharply and trap the search in a local optimum.
+          With more cities the grid is denser, so a swap is more likely to help or to make little difference.
+        </p>
+
+        <h3>2 · Runtime</h3>
+        <figure class="chart" aria-labelledby="rt-title">
+          <p class="chart-title" id="rt-title">Execution time (log scale)</p>
+          <div class="chart-legend"><span><i style="background:#2a74c9"></i>Genetic algorithm</span><span><i style="background:#c8622e"></i>Held-Karp</span></div>
+          <div class="hbar">
+            <div class="group-lbl">5 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:91.0%"></div><span class="val" style="left:91.0%">235 s</span><span class="tip">GA · 235.053 s</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:3.3%"></div><span class="val" style="left:3.3%">0.00017 s</span><span class="tip">Held-Karp · 0.0001709 s (171 µs)</span></div>
+            <div class="group-lbl">15 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:91.1%"></div><span class="val" style="left:91.1%">239 s</span><span class="tip">GA · 238.913 s</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:37.9%"></div><span class="val" style="left:37.9%">0.045 s</span><span class="tip">Held-Karp · 0.0446 s</span></div>
+            <div class="group-lbl">20 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:91.8%"></div><span class="val" style="left:91.8%">266 s</span><span class="tip">GA · 265.67 s</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:62.5%"></div><span class="val" style="left:62.5%">2.37 s</span><span class="tip">Held-Karp · 2.373 s</span></div>
+          </div>
+          <p class="chart-note">Log axis from 10⁻⁴ s to 10³ s: each equal step is 10× longer.</p>
+        </figure>
+        <p>
+          At these sizes Held-Karp wins on speed by a wide margin. The GA's cost is dominated by evaluating 1,000 individuals over 500 generations, and that cost hardly depends on <em>n</em>
+          (+1% from 5 to 15 cities). Held-Karp's time grows exponentially, about 14,000× from 5 to 20 cities, so the curves are heading toward a crossover.
+        </p>
+
+        <h3>3 · Memory</h3>
+        <figure class="chart" aria-labelledby="mem-title">
+          <p class="chart-title" id="mem-title">Peak memory (log scale)</p>
+          <div class="chart-legend"><span><i style="background:#2a74c9"></i>Genetic algorithm</span><span><i style="background:#c8622e"></i>Held-Karp</span></div>
+          <div class="hbar">
+            <div class="group-lbl">5 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:49.8%"></div><span class="val" style="left:49.8%">138.9 MB</span><span class="tip">GA · 138.9 MB</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:21.8%"></div><span class="val" style="left:21.8%">8.69 MB</span><span class="tip">Held-Karp · 8.69 MB</span></div>
+            <div class="group-lbl">15 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:50.4%"></div><span class="val" style="left:50.4%">147.5 MB</span><span class="tip">GA · 147.5 MB</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:31.9%"></div><span class="val" style="left:31.9%">23.53 MB</span><span class="tip">Held-Karp · 23.53 MB</span></div>
+            <div class="group-lbl">20 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:50.3%"></div><span class="val" style="left:50.3%">146.4 MB</span><span class="tip">GA · 146.4 MB</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:65.7%"></div><span class="val" style="left:65.7%">670 MB</span><span class="tip">Held-Karp · 670 MB</span></div>
+            <div class="group-lbl">25 cities</div>
+            <div class="lbl">GA</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:50.3%"></div><span class="val" style="left:50.3%">145.4 MB</span><span class="tip">GA · 145.4 MB</span></div>
+            <div class="lbl">Held-Karp</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:96.9%"></div><span class="val" style="left:85%;color:#fff;font-weight:600">14.66 GB*</span><span class="tip">Held-Karp · 14.66 GB when the process was killed (out of memory)</span></div>
+          </div>
+          <p class="chart-note">Log axis from 1 MB to 20 GB. *Held-Karp did not finish at 25 cities; the bar shows usage when the process was killed for running out of memory.</p>
+        </figure>
+        <p>
+          The GA's memory is set by its fixed population, roughly O(N·M) for N individuals and M genes. Storing 1,000 tours of 25 cities takes only about 0.38 MB, so overhead dominates and usage stays near
+          146 MB. Held-Karp's table holds one entry for every subset of cities and grows as O(n·2ⁿ). It was the lighter option until 20 cities, then exhausted memory at 25.
+        </p>
+
+        <h2>Conclusions</h2>
+        <ul>
+          <li><strong>For small instances, use the exact solver.</strong> Held-Karp is optimal, fast, and light up to about 20 cities.</li>
+          <li><strong>For larger instances, the GA scales.</strong> Its runtime and memory barely change with <em>n</em>, while Held-Karp's grow exponentially and become infeasible at 25 cities.</li>
+          <li><strong>The GA gets more accurate as problems grow</strong> (12.3% → 5.4% error), and it can be stopped as soon as a tour is good enough, which is often all a real routing system needs.</li>
+          <li>Next step: compare against another heuristic such as nearest-neighbor or 2-opt at sizes where Held-Karp can't run.</li>
+        </ul>
+
+        <h2>References</h2>
+        <ol class="refs">
+          <li>Braun, H. (1990). On solving travelling salesman problems by genetic algorithms. <em>Lecture Notes in Computer Science</em>, 496, 129–133.</li>
+          <li>Held, M., &amp; Karp, R. (1962). A dynamic programming approach to sequencing problems. <em>J. SIAM</em>, 10(1), 196–210.</li>
+          <li>Laporte, G. (1992). The traveling salesman problem: An overview of exact and approximate algorithms. <em>EJOR</em>, 59(2), 231–247.</li>
+        </ol>
+
+        <div class="next-proj">
+          <a href="citation-network.html">← Previous: Citation Patterns in High-Energy Physics</a>
+          <a href="../">All projects →</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Ethan Hymans</span>
+      <span>Built with plain HTML &amp; CSS · Hosted on GitHub Pages</span>
+    </div>
+  </footer>
+</body>
+</html>

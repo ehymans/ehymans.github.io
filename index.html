@@ -24,8 +24,8 @@
         <div class="eyebrow">Graduate work · Electrical &amp; Computer Engineering · University of Central Florida</div>
         <h1>Graduate projects</h1>
         <p class="lede">
-          My graduate work in deep learning for computer vision and in the performance of large-scale computing systems.
-          Each project page covers the problem, my approach, and the results, with the full report available as a PDF.
+          My graduate work across machine learning, computer vision, efficient AI systems, network analysis, and evolutionary computation.
+          Each project page covers the problem, my approach, and the results.
         </p>
         <div class="links">
           <a class="btn" href="https://github.com/ehymans">GitHub</a>
@@ -93,6 +93,70 @@
             </div>
           </a>
 
+          <a class="card" href="work/gluestick-openvla.html">
+            <div class="card-media tint-arch">
+              <svg viewBox="0 0 300 100" width="100%" height="100%" role="img" aria-label="Bar chart: success rate 84 percent baseline, 33 percent pruned, recovering to 55, 62 and 68 percent with GLUESTICK">
+                <g font-family="system-ui, sans-serif" font-size="8.5" fill="#5b3e96" text-anchor="middle">
+                  <line x1="30" y1="86" x2="280" y2="86" stroke="#5b3e96" stroke-opacity=".35"/>
+                  <rect x="40"  y="19.6" width="30" height="66.4" rx="3" fill="#9aa6b2"/><text x="55"  y="15">84%</text><text x="55"  y="96" fill="#4a4d55">dense</text>
+                  <rect x="88"  y="59.7" width="30" height="26.3" rx="3" fill="#c8622e"/><text x="103" y="55">33%</text><text x="103" y="96" fill="#4a4d55">pruned</text>
+                  <rect x="136" y="42.3" width="30" height="43.7" rx="3" fill="#5b3e96"/><text x="151" y="38">55%</text><text x="151" y="96" fill="#4a4d55">r=100</text>
+                  <rect x="184" y="37.3" width="30" height="48.7" rx="3" fill="#5b3e96"/><text x="199" y="33">62%</text><text x="199" y="96" fill="#4a4d55">r=200</text>
+                  <rect x="232" y="32.4" width="30" height="53.6" rx="3" fill="#5b3e96"/><text x="247" y="28">68%</text><text x="247" y="96" fill="#4a4d55">r=500</text>
+                </g>
+              </svg>
+            </div>
+            <div class="card-body">
+              <span><span class="tag hw">AI &amp; Computer Architecture · EEL 6938</span></span>
+              <h3>Applying GLUESTICK to a Pruned OpenVLA Model</h3>
+              <div class="chips">
+                <span class="chip">OpenVLA</span><span class="chip">Model pruning</span><span class="chip">SVD</span><span class="chip">PyTorch</span><span class="chip">HPC / Slurm</span>
+              </div>
+              <p>Pruning half of a 7B robot model's language backbone cut task success from 84.2% to 33.4%. A training-free low-rank correction brought it back to 68%, and r = 200 recovered 28 points for under 1 GB of VRAM.</p>
+              <span class="more">Read the project →</span>
+            </div>
+          </a>
+
+          <a class="card" href="work/citation-network.html">
+            <div class="card-media">
+              <img src="assets/img/citation-network/network_visualization.png" alt="Citation network of influential high-energy physics papers, colored by year" style="object-position:center 40%">
+            </div>
+            <div class="card-body">
+              <span><span class="tag net">Network Optimization · COP 5537</span></span>
+              <h3>Citation Patterns in Theoretical High-Energy Physics</h3>
+              <div class="chips">
+                <span class="chip">NetworkX</span><span class="chip">PageRank</span><span class="chip">Louvain</span><span class="chip">Cytoscape</span><span class="chip">Graph analytics</span>
+              </div>
+              <p>A network analysis of 27,770 arXiv papers and 352,807 citations. PageRank, year-by-year snapshots, and community detection trace the field's path from string theory to AdS/CFT.</p>
+              <span class="more">Read the project →</span>
+            </div>
+          </a>
+
+          <a class="card" href="work/genetic-algorithm-tsp.html">
+            <div class="card-media tint-evo">
+              <svg viewBox="0 0 300 100" width="100%" height="100%" role="img" aria-label="A closed tour connecting scattered city points">
+                <polygon points="40,52 78,22 128,30 170,14 214,28 258,20 270,58 232,84 188,72 142,86 96,76 62,84"
+                         fill="none" stroke="#8a6410" stroke-width="1.6" stroke-linejoin="round"/>
+                <g fill="#8a6410">
+                  <circle cx="78" cy="22" r="3.5"/><circle cx="128" cy="30" r="3.5"/><circle cx="170" cy="14" r="3.5"/>
+                  <circle cx="214" cy="28" r="3.5"/><circle cx="258" cy="20" r="3.5"/><circle cx="270" cy="58" r="3.5"/><circle cx="232" cy="84" r="3.5"/>
+                  <circle cx="188" cy="72" r="3.5"/><circle cx="142" cy="86" r="3.5"/><circle cx="96" cy="76" r="3.5"/><circle cx="62" cy="84" r="3.5"/>
+                </g>
+                <rect x="34" y="46" width="12" height="12" rx="2" fill="#1c1d21"/>
+                <text x="40" y="70" font-family="system-ui, sans-serif" font-size="8" text-anchor="middle" fill="#1c1d21">origin</text>
+              </svg>
+            </div>
+            <div class="card-body">
+              <span><span class="tag evo">Evolutionary Computation · CAP 5512</span></span>
+              <h3>A Genetic Algorithm for the Traveling Salesman Problem</h3>
+              <div class="chips">
+                <span class="chip">Genetic algorithms</span><span class="chip">Held-Karp</span><span class="chip">Dynamic programming</span><span class="chip">Java</span><span class="chip">Team project</span>
+              </div>
+              <p>An evolved approximate solver compared with exact dynamic programming. The GA's memory stays flat while Held-Karp's grows exponentially and runs out at 25 cities, and the GA's error falls to 5.4% at 20 cities.</p>
+              <span class="more">Read the project →</span>
+            </div>
+          </a>
+
         </div>
       </div>
     </section>
@@ -101,8 +165,8 @@
       <div class="wrap" style="padding-bottom:56px">
         <h2 class="section-title">About</h2>
         <p style="max-width:72ch">
-          I'm Ethan Hymans, a graduate student in Electrical and Computer Engineering at the University of Central Florida.
-          My coursework and projects center on machine learning, computer vision, and the systems that run modern AI workloads at scale.
+          I'm Ethan Hymans, a recent graduate in Electrical and Computer Engineering from the University of Central Florida.
+          My graduate coursework and projects centered on machine learning, computer vision, and the systems and algorithms that make modern AI workloads efficient at scale.
         </p>
       </div>
     </section>

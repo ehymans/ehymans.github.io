@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Applying GLUESTICK to a Pruned OpenVLA Model | Ethan Hymans</title>
+  <meta name="description" content="Pruning a 7B-parameter vision-language-action robot model, then recovering lost performance with GLUESTICK low-rank corrections, without retraining.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../">Ethan Hymans</a>
+      <nav class="nav">
+        <a href="../">Projects</a>
+        <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="project-hero">
+      <div class="wrap">
+        <span class="tag hw">AI &amp; Computer Architecture · EEL 6938</span>
+        <h1 style="margin-top:.5em">Applying GLUESTICK to a Pruned OpenVLA Model</h1>
+        <div class="meta">
+          <span>Ethan Hymans</span><span>University of Central Florida</span><span>Fall 2025</span>
+        </div>
+        <p class="lede">
+          OpenVLA is a 7-billion-parameter robot model that turns a camera image and a spoken-style instruction into arm motions.
+          I pruned half of its language backbone to make it smaller, showed that this breaks it, and then recovered most of the lost
+          performance with GLUESTICK, a low-rank correction that needs no retraining.
+        </p>
+
+        <div class="stats">
+          <div class="stat"><div class="num">84.2%</div><div class="lbl">Baseline success rate (paper: 84.7%)</div></div>
+          <div class="stat"><div class="num">33.4%</div><div class="lbl">After 50% pruning</div></div>
+          <div class="stat"><div class="num">68.0%</div><div class="lbl">Recovered with GLUESTICK (r = 500)</div></div>
+          <div class="stat"><div class="num">+0.95 GB</div><div class="lbl">VRAM for +28.4 pts at r = 200</div></div>
+        </div>
+      </div>
+    </section>
+
+    <article class="article">
+      <div class="wrap">
+
+        <h2>The problem</h2>
+        <p>
+          Vision-language-action (VLA) models combine perception, language understanding, and control in one network.
+          <strong>OpenVLA</strong> pairs a Llama 2-7B language backbone with DINOv2 and SigLIP vision features, and it outputs end-effector poses and gripper commands
+          for a robot arm. It is strong but large, and robots usually run on hardware with tight memory, power, and throughput limits.
+        </p>
+        <p>
+          Pruning, which zeroes out low-importance weights, works well on ordinary LLMs. Their weight matrices have a steep singular-value
+          spectrum, so most of the information sits in a few dominant directions, and removing small weights mostly trims noise. VLAs have a
+          <strong>flatter spectrum</strong>: information is spread across many directions, so the same pruning throws away signal the model needs
+          to connect what it sees and reads to what it does.
+        </p>
+
+        <h2>How GLUESTICK works</h2>
+        <p>
+          GLUESTICK is a training-free, pruning-agnostic recovery method. It measures what pruning removed and adds back the most important part of it as a small low-rank term.
+        </p>
+        <div class="panel">
+          <h3>Offline: compute the correction once</h3>
+          <svg viewBox="0 0 720 150" width="100%" role="img" aria-label="Dense weight matrix minus pruned weight matrix gives the gap matrix, which is approximated by the product of two thin matrices A and B transpose">
+            <defs>
+              <pattern id="dense" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="11" height="11" fill="#5b3e96" opacity=".8"/></pattern>
+              <pattern id="sparse" width="24" height="24" patternUnits="userSpaceOnUse">
+                <rect width="11" height="11" fill="#5b3e96" opacity=".8"/><rect x="12" y="12" width="11" height="11" fill="#5b3e96" opacity=".8"/>
+                <rect x="12" width="11" height="11" fill="#eee9f6"/><rect y="12" width="11" height="11" fill="#eee9f6"/>
+              </pattern>
+              <pattern id="gap" width="24" height="24" patternUnits="userSpaceOnUse">
+                <rect width="11" height="11" fill="#f1efe9"/><rect x="12" y="12" width="11" height="11" fill="#f1efe9"/>
+                <rect x="12" width="11" height="11" fill="#c8622e" opacity=".75"/><rect y="12" width="11" height="11" fill="#c8622e" opacity=".75"/>
+              </pattern>
+            </defs>
+            <g font-family="Georgia, serif" font-size="15" fill="#1c1d21" text-anchor="middle">
+              <rect x="20" y="20" width="96" height="96" fill="url(#dense)"/>
+              <text x="68" y="140">W<tspan font-size="11" dy="4">dense</tspan></text>
+              <text x="140" y="74" font-size="26">−</text>
+              <rect x="164" y="20" width="96" height="96" fill="url(#sparse)"/>
+              <text x="212" y="140">W<tspan font-size="11" dy="4">pruned</tspan></text>
+              <text x="284" y="74" font-size="26">=</text>
+              <rect x="308" y="20" width="96" height="96" fill="url(#gap)"/>
+              <text x="356" y="140">W<tspan font-size="11" dy="4">gap</tspan></text>
+              <text x="432" y="74" font-size="22">≈</text>
+              <rect x="464" y="20" width="20" height="96" rx="3" fill="#c8622e"/>
+              <text x="474" y="140">A = U<tspan font-size="11" dy="4">r</tspan><tspan dy="-4">Σ</tspan><tspan font-size="11" dy="4">r</tspan></text>
+              <text x="508" y="74">·</text>
+              <rect x="530" y="58" width="96" height="20" rx="3" fill="#c8622e"/>
+              <text x="578" y="104">B<tspan font-size="11" dy="-7">⊤</tspan><tspan dy="7"> = V</tspan><tspan font-size="11" dy="4">r</tspan><tspan font-size="11" dy="-11">⊤</tspan></text>
+              <text x="680" y="60" font-size="12" fill="#7a7d86">top-r</text>
+              <text x="680" y="76" font-size="12" fill="#7a7d86">singular</text>
+              <text x="680" y="92" font-size="12" fill="#7a7d86">directions</text>
+            </g>
+          </svg>
+          <p style="font-size:.95rem;color:var(--ink-soft);margin-top:10px">
+            For each linear layer, take the difference between the dense and pruned weights and keep its top-<em>r</em> singular directions with a truncated SVD.
+            Only the two thin matrices <em>A</em> and <em>B</em> are stored, adding about (d<sub>in</sub> + d<sub>out</sub>)·r parameters per layer instead of d<sub>in</sub>·d<sub>out</sub>.
+          </p>
+          <h3>Online: patch the pruned model at inference</h3>
+          <div class="eq">h(x) = W<sub>pruned</sub>x + A(B<sup>⊤</sup>x)</div>
+          <p style="font-size:.95rem;color:var(--ink-soft);margin:0">
+            The sparse product runs as before, and the low-rank term adds back the missing directions. The dense model is no longer needed, and <em>r</em> is the single knob
+            that trades recovered accuracy for memory.
+          </p>
+        </div>
+
+        <h2>What I did</h2>
+        <div class="pipeline">
+          <div class="tile">
+            <h4>Reproduce the baseline (H1)</h4>
+            <p>Ran the OpenVLA checkpoint fine-tuned for <strong>LIBERO-Spatial</strong> (spatial-reasoning manipulation tasks in simulation), 50 trials per task, with VRAM tracking added to the evaluation script.</p>
+          </div>
+          <div class="tile">
+            <h4>Prune the backbone (H2)</h4>
+            <p>Loaded the 7B model on a CPU node (~256 GB RAM), applied <strong>50% global unstructured magnitude pruning</strong> to every <code>nn.Linear</code> layer in the Llama 2 backbone, saved the sparse checkpoint, and re-ran the benchmark.</p>
+          </div>
+          <div class="tile">
+            <h4>Apply GLUESTICK (H3)</h4>
+            <p>Wrote scripts to compute the SVD corrections at r = 100, 200, and 500, plus a <code>GLUESTICKWrap</code> module that patches every 2-D linear layer of the pruned model at load time, then evaluated each rank.</p>
+          </div>
+        </div>
+
+        <h2>Results</h2>
+
+        <figure class="chart" aria-labelledby="sr-title">
+          <p class="chart-title" id="sr-title">Task success rate on LIBERO-Spatial</p>
+          <p class="chart-sub">Share of episodes in which the robot completed the instructed task. Hover a bar for details.</p>
+          <div class="hbar">
+            <div class="lbl">Baseline (dense)</div>
+            <div class="track" tabindex="0"><div class="bar muted" style="width:84.2%"></div><span class="val" style="left:84.2%">84.2%</span><span class="tip">Dense OpenVLA · 84.2% success</span></div>
+            <div class="lbl">Pruned 50%</div>
+            <div class="track" tabindex="0"><div class="bar alt" style="width:33.4%"></div><span class="val" style="left:33.4%">33.4%</span><span class="tip">Pruned · 33.4% success (−50.8 pts)</span></div>
+            <div class="lbl">GLUESTICK r = 100</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:55.4%"></div><span class="val" style="left:55.4%">55.4%</span><span class="tip">r = 100 · 55.4% success (+22.0 pts vs pruned)</span></div>
+            <div class="lbl">GLUESTICK r = 200</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:61.8%"></div><span class="val" style="left:61.8%">61.8%</span><span class="tip">r = 200 · 61.8% success (+28.4 pts vs pruned)</span></div>
+            <div class="lbl">GLUESTICK r = 500</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:68%"></div><span class="val" style="left:68%">68.0%</span><span class="tip">r = 500 · 68.0% success (+34.6 pts vs pruned)</span></div>
+          </div>
+          <p class="chart-note">Axis runs from 0% to 100%.</p>
+        </figure>
+
+        <figure class="chart" aria-labelledby="vram-title">
+          <p class="chart-title" id="vram-title">GPU memory (VRAM) during evaluation</p>
+          <p class="chart-sub">The added A and B matrices cost memory in proportion to the rank.</p>
+          <div class="hbar">
+            <div class="lbl">Pruned 50%</div>
+            <div class="track" tabindex="0"><div class="bar muted" style="width:80.28%"></div><span class="val" style="left:80.28%">14.45 GB</span><span class="tip">Pruned · 14.45 GB</span></div>
+            <div class="lbl">GLUESTICK r = 100</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:82.83%"></div><span class="val" style="left:82.83%">14.91 GB</span><span class="tip">r = 100 · 14.91 GB (+0.46 GB, ~250M params)</span></div>
+            <div class="lbl">GLUESTICK r = 200</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:85.56%"></div><span class="val" style="left:85.56%">15.40 GB</span><span class="tip">r = 200 · 15.40 GB (+0.95 GB, ~500M params)</span></div>
+            <div class="lbl">GLUESTICK r = 500</div>
+            <div class="track" tabindex="0"><div class="bar" style="width:93.28%"></div><span class="val" style="left:93.28%">16.79 GB</span><span class="tip">r = 500 · 16.79 GB (+2.34 GB, ~1.25B params)</span></div>
+          </div>
+          <p class="chart-note">Axis runs from 0 to 18 GB.</p>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Model variant</th><th class="num">Success rate</th><th class="num">Added parameters</th><th class="num">Theoretical VRAM</th><th class="num">Observed VRAM</th></tr></thead>
+            <tbody>
+              <tr><td>Baseline (H1)</td><td class="num">84.2%</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td></tr>
+              <tr><td>Pruned 50% (H2)</td><td class="num">33.4%</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">14.45 GB</td></tr>
+              <tr><td>GLUESTICK r = 100</td><td class="num">55.4%</td><td class="num">~250 M</td><td class="num">+0.50 GB</td><td class="num">+0.46 GB</td></tr>
+              <tr class="best"><td>GLUESTICK r = 200</td><td class="num">61.8%</td><td class="num">~500 M</td><td class="num">+1.00 GB</td><td class="num">+0.95 GB</td></tr>
+              <tr><td>GLUESTICK r = 500</td><td class="num">68.0%</td><td class="num">~1.25 B</td><td class="num">+2.50 GB</td><td class="num">+2.34 GB</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Findings</h2>
+        <ul>
+          <li><strong>The baseline reproduced.</strong> 84.2% vs. the authors' 84.7%, which confirmed the evaluation pipeline.</li>
+          <li><strong>Plain pruning is catastrophic for VLAs.</strong> Success fell by more than 50 points, consistent with their flat singular-value spectra.</li>
+          <li><strong>GLUESTICK recovers most of it without retraining,</strong> and recovery grows with rank. Even r = 100 roughly doubles the pruned model's success.</li>
+          <li><strong>r = 200 is the sweet spot</strong> on this setup: +28.4 points for under 1 GB of extra VRAM. r = 500 scores highest but costs about 2.5× the memory of r = 200.</li>
+          <li>Observed memory closely matched the (d<sub>in</sub> + d<sub>out</sub>)·r estimate.</li>
+        </ul>
+
+        <h2>Future work</h2>
+        <ul>
+          <li>Evaluate on the other LIBERO suites (Object, Goal, Long) and on other robot embodiments.</li>
+          <li>Choose a rank per layer from each layer's singular-value spectrum instead of one global <em>r</em>.</li>
+          <li>Combine pruning + GLUESTICK with quantization or LoRA, and test other pruning heuristics.</li>
+        </ul>
+
+        <h2>References</h2>
+        <ol class="refs">
+          <li>M. J. Kim et al., “OpenVLA: An Open-Source Vision-Language-Action Model,” 2024. <a href="https://arxiv.org/abs/2406.09246">arXiv:2406.09246</a></li>
+          <li>J. Jabbour et al., “Don't Run with Scissors: Pruning Breaks VLA Models but They Can Be Recovered,” 2025. <a href="https://arxiv.org/abs/2510.08464">arXiv:2510.08464</a></li>
+        </ol>
+
+        <div class="next-proj">
+          <a href="llm-load-balancing.html">← Previous: Dynamic Load Balancing for Multi-GPU LLM Inference</a>
+          <a href="citation-network.html">Next: Citation Patterns in High-Energy Physics →</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Ethan Hymans</span>
+      <span>Built with plain HTML &amp; CSS · Hosted on GitHub Pages</span>
+    </div>
+  </footer>
+</body>
+</html>
